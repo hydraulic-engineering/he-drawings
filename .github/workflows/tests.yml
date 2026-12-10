@@ -1,5 +1,10 @@
-name: tests
-on: [push, pull_request]
+name: tests and website
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: true}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -9,3 +14,14 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
       - run: cd tests && python -m pytest -q .
+      - run: python tools/build_web.py
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

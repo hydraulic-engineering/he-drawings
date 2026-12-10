@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HE Drawing Agent</title><link rel="stylesheet" href="style.css">
+<header><b>HE Drawing Agent</b><span class="st" id="eng"><span class="busy"></span> starting engine…</span>
+<span class="r"><span id="who"></span> · <a href="shop.html" target="_blank">workshop page</a> · <a href="#rules">rules</a> · <a href="#users">users</a> · <a href="#" id="lo">log out</a></span></header>
+<main><div>
+ <div class="card"><h3>New job</h3>
+  <label>Marked-up DXF</label><input type="file" id="f" accept=".dxf">
+  <label>Job number (blank = read from DXF)</label><input id="jn" placeholder="E-00822-1">
+  <label>Material</label><select id="mat"><option>HARDOX 450</option><option>HARDOX 500</option><option>STRENX 700</option><option>A514</option><option>CAST</option></select>
+  <label>Plate thickness (mm)</label><input id="thk" type="number" value="25">
+  <label>Notes (anything the DXF does not say)</label><textarea id="nt" rows="2"></textarea>
+  <div class="row"><button class="y" id="go" disabled>Read DXF</button></div></div>
+ <div class="card"><h3>Jobs</h3><input id="q" placeholder="Search job number" style="margin-bottom:6px"><div id="jobs"></div></div></div>
+<div id="view"><div class="card">Upload a marked-up DXF to start, or pick a job.</div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script><script src="js/auth.js"></script><script>window.HE_VERSION="341ef0c2d4"</script><script src="js/engine.js"></script><script src="js/app.js"></script>

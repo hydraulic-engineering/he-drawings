@@ -39,27 +39,6 @@ def wps_summary():
     return "\n".join(lines)
 
 
-# ----------------------------------------------------------------------------- learned rules
-def load_rules():
-    from ..store import get_store
-    return get_store().load_rules()
-
-
-def add_rule(text, scope="general", source_job=""):
-    from ..store import get_store
-    return get_store().add_rule(text.strip(), scope, source_job)
-
-
-def set_rule_active(rid, active):
-    from ..store import get_store
-    get_store().set_rule_active(rid, bool(active))
-
-
-def rules_text():
-    act = [r for r in load_rules() if r.get("active")]
-    return "\n".join(f"- [{r['id']}] ({r['scope']}) {r['text']}" for r in act) or "(no learned rules yet)"
-
-
 BASE_RULES = """\
 PREHEAT: weld tag is `<weld no>:PH_<C>`; value = preheat of the VR WPS row chosen by the single plate thickness band (over < t <= up to). The THICKER plate of the joint governs. For two different materials take the HIGHER preheat and the higher interpass max. Add 25 C if humid or below 5 C, measure 75 mm from the weld. WPS data is PROVISIONAL until HE confirms its own WPS.
 WELD SIZE is design-specified: take it from the engineer's notes on the DXF, never from a thickness formula.
