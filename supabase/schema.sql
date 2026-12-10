@@ -52,3 +52,9 @@ create policy "read own profile" on public.profiles for select to authenticated 
 -- storage: private buckets. jobs = engineer files (DXF, sheets, zip). shop = published PDFs only.
 insert into storage.buckets (id, name, public) values ('jobs', 'jobs', false) on conflict (id) do nothing;
 insert into storage.buckets (id, name, public) values ('shop', 'shop', false) on conflict (id) do nothing;
+
+-- new Supabase projects do not grant table access automatically: the server (service_role) needs it explicitly
+grant usage on schema public to service_role, authenticated;
+grant select, insert, update, delete on public.jobs, public.events, public.rules, public.profiles to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant select on public.profiles to authenticated;

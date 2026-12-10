@@ -6,7 +6,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_env():
-    f = ROOT / ".env"
+    for f in (ROOT / "settings.env", ROOT / ".env"):          # settings.env first (written by setup), .env can override nothing already set
+        _read(f)
+
+
+def _read(f):
     if f.exists():
         for line in f.read_text(encoding="utf-8").splitlines():
             line = line.strip()

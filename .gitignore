@@ -7,3 +7,4 @@ tests/_data/
 tests/_out*/
 *.pyc
 start_log.txt
+settings.env
