@@ -8,7 +8,8 @@ create table if not exists public.jobs (
   status text, question text, options jsonb default '[]', message text, mode text,
   created timestamptz default now(),
   published boolean default false, published_at timestamptz,
-  spec jsonb, summary jsonb, parts jsonb, pdf text
+  spec jsonb, summary jsonb, parts jsonb, pdf text,
+  attachments jsonb not null default '[]'
 );
 create index if not exists jobs_job_no on public.jobs(job_no);
 

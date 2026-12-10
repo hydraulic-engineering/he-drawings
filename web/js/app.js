@@ -111,6 +111,11 @@ function render() {
     <div class="card"><h3>Welds</h3><table><tr><th>No.</th><th>Type</th><th>Size</th><th>WPS</th><th>Preheat</th><th>Interpass</th></tr>${s.welds.map(w => `<tr><td>${w.id}</td><td>${w.type}</td><td>${w.size}</td><td>${w.wps}</td><td>${w.ph} °C</td><td>${w.ip} °C</td></tr>`).join('')}</table>
      <div class="muted">WPS values are provisional until HE confirms them.</div></div>`;
   }
+  const att = j.attachments || [];
+  h += `<div class="card"><h3>Extra PDFs for the workshop</h3>
+   ${att.map((a, i) => `<div class="row" style="margin:2px 0"><a href="#" onclick="openAttach(${i});return false">📄 ${esc(a.name)}</a><span class="muted">${esc((a.added || '').slice(0, 10))}</span><button class="x" onclick="delAttach(${i})" title="remove">✖</button></div>`).join('') || '<div class="muted">None yet.</div>'}
+   <div class="row"><input type="file" id="att" accept=".pdf,application/pdf" multiple style="width:auto;flex:1"><button class="g" id="attb" onclick="addAttach()">Upload</button></div>
+   <div class="muted">Customer drawings, cut lists, inspection sheets… The workshop sees them on the job once it is published.</div></div>`;
   h += `<div class="card"><h3>Correction → lasting rule</h3><textarea id="cor" rows="2" placeholder="e.g. Liner bars are always named LINER BAR TOP / MIDDLE / BOTTOM"></textarea>
    <div class="row"><button class="g" onclick="saveRule()">Save as rule</button><span class="muted">Stored for every future job.</span></div></div>`;
   $('view').innerHTML = h;
@@ -176,6 +181,40 @@ window.publish = async on => {
     await log(j.id, 'publish', on ? 'published to workshop' : 'unpublished');
     await loadJobs(); await openJob(j.id);
   } catch (e) { fail(e); }
+};
+
+// ------------------------------------------------------------------ extra PDFs (bucket shop, folder <job>/extra/)
+const attPath = name => `${safe(S.cur.job_no)}/extra/${name}`;
+window.addAttach = async () => {
+  const fs = [...$('att').files]; if (!fs.length) return alert('Choose one or more PDF files.');
+  const b = $('attb'); busy(b, true, 'uploading…');
+  try {
+    const att = [...(S.cur.attachments || [])];
+    for (const f of fs) {
+      if (!/\.pdf$/i.test(f.name)) { alert(f.name + ' is not a PDF, skipped.'); continue; }
+      const name = f.name.replace(/[^A-Za-z0-9 ._-]/g, '_');
+      await must(sb.storage.from('shop').upload(attPath(name), f, { upsert: true, contentType: 'application/pdf' }));
+      const k = att.findIndex(a => a.name === name), item = { name, path: attPath(name), added: new Date().toISOString() };
+      k >= 0 ? att[k] = item : att.push(item);
+    }
+    await must(sb.from('jobs').update({ attachments: att }).eq('id', S.cur.id));
+    await log(S.cur.id, 'attach', `added ${fs.map(f => f.name).join(', ')}`);
+    await openJob(S.cur.id);
+  } catch (e) { fail(e); busy(b, false); }
+};
+window.delAttach = async i => {
+  const att = [...(S.cur.attachments || [])], a = att[i];
+  if (!confirmRemove(a.name)) return;
+  try {
+    await sb.storage.from('shop').remove([a.path]); att.splice(i, 1);
+    await must(sb.from('jobs').update({ attachments: att }).eq('id', S.cur.id));
+    await log(S.cur.id, 'attach', `removed ${a.name}`); await openJob(S.cur.id);
+  } catch (e) { fail(e); }
+};
+function confirmRemove(n) { const el = event && event.target; if (el && el.dataset.sure) return true; if (el) { el.dataset.sure = 1; el.textContent = 'remove?'; setTimeout(() => { el.textContent = '✖'; delete el.dataset.sure; }, 3000); } return false; }
+window.openAttach = async i => {
+  const { data, error } = await sb.storage.from('shop').createSignedUrl(S.cur.attachments[i].path, 3600);
+  error ? fail(error) : window.open(data.signedUrl, '_blank');
 };
 
 window.saveRule = async () => {

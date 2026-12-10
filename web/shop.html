@@ -17,11 +17,14 @@ async function list() {
   q.oninput = draw; draw();
 }
 async function job(no) {
-  const { data, error } = await sb.from('jobs').select('job_no,parts,pdf,published_at').eq('published', true).eq('job_no', no).order('published_at', { ascending: false }).limit(1);
+  const { data, error } = await sb.from('jobs').select('job_no,parts,pdf,published_at,attachments').eq('published', true).eq('job_no', no).order('published_at', { ascending: false }).limit(1);
   if (error) throw error; if (!data.length) { v.innerHTML = '<p>Not found. <a href="#">All jobs</a></p>'; return; }
   const j = data[0];
   const { data: s } = await sb.storage.from('shop').createSignedUrl(`${safe(j.job_no)}/${j.pdf}`, 3600);
+  const att = j.attachments || [];
+  const au = att.length ? (await sb.storage.from('shop').createSignedUrls(att.map(a => a.path), 3600)).data || [] : [];
   v.innerHTML = `<p><a href="#">← All jobs</a></p><h2>Job ${esc(j.job_no)}</h2><a class=btn href="${esc(s?.signedUrl)}" target=_blank>Open / download drawings (PDF)</a>
+   ${att.map((a, i) => `<a class=btn style="background:#eee" href="${esc(au[i]?.signedUrl)}" target=_blank>📄 ${esc(a.name)}</a>`).join(' ')}
    <table><tr><th>Item</th><th>Part no.</th><th>Description</th><th>Qty</th><th>Thk</th><th>Material</th></tr>${(j.parts || []).map(p => `<tr><td>${p.item}</td><td>${esc(p.pn)}</td><td>${esc(p.desc)}</td><td>${p.qty}</td><td>${p.thk}</td><td>${esc(p.mat)}</td></tr>`).join('')}</table>
    <h3 style="margin-top:14px">Drawings</h3><iframe src="${esc(s?.signedUrl)}"></iframe>`;
 }
