@@ -1,6 +1,6 @@
 // Small promise wrapper around the engine web worker.
 window.Engine = (function () {
-  const w = new Worker('js/engine-worker.js');
+  const w = new Worker('js/engine-worker.js?v=' + (window.HE_VERSION || '1'));
   let n = 0; const wait = {}; let onProgress = () => { };
   w.onmessage = e => {
     const m = e.data;
