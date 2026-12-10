@@ -24,7 +24,7 @@ async function job(no) {
   const att = j.attachments || [];
   const au = att.length ? (await sb.storage.from('shop').createSignedUrls(att.map(a => a.path), 3600)).data || [] : [];
   v.innerHTML = `<p><a href="#">← All jobs</a></p><h2>Job ${esc(j.job_no)}</h2><a class=btn href="${esc(s?.signedUrl)}" target=_blank>Open / download drawings (PDF)</a>
-   ${att.map((a, i) => `<a class=btn style="background:#eee" href="${esc(au[i]?.signedUrl)}" target=_blank>📄 ${esc(a.name)}</a>`).join(' ')}
+   ${att.map((a, i) => { const dxf = /\.dxf$/i.test(a.name), u = au[i]?.signedUrl || ''; return `<a class=btn style="background:#eee" href="${esc(dxf ? u + '&download=' + encodeURIComponent(a.name) : u)}" ${dxf ? '' : 'target=_blank'}>${dxf ? '📐' : '📄'} ${esc(a.name)}</a>`; }).join(' ')}
    <table><tr><th>Item</th><th>Part no.</th><th>Description</th><th>Qty</th><th>Thk</th><th>Material</th></tr>${(j.parts || []).map(p => `<tr><td>${p.item}</td><td>${esc(p.pn)}</td><td>${esc(p.desc)}</td><td>${p.qty}</td><td>${p.thk}</td><td>${esc(p.mat)}</td></tr>`).join('')}</table>
    <h3 style="margin-top:14px">Drawings</h3><iframe src="${esc(s?.signedUrl)}"></iframe>`;
 }
