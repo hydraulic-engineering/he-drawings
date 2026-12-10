@@ -19,3 +19,5 @@ textarea.code{height:280px;font:12px ui-monospace,Consolas,monospace}.muted{colo
 .ovl{position:fixed;inset:0;background:#222d;display:flex;align-items:center;justify-content:center;z-index:9}
 .box{background:#fff;padding:22px;border-radius:8px;width:330px}.box h3{text-transform:none;font-size:17px}.box input{margin:4px 0}.box button{width:100%;margin-top:6px;background:var(--y);color:var(--k);font-weight:600}
 .box .m{font-size:13px;min-height:18px;margin-top:6px}.box .fg{display:block;margin-top:10px;font-size:13px;color:#555}
+.seg{display:flex;gap:0;margin:4px 0 10px;border:1px solid var(--k);border-radius:5px;overflow:hidden}.seg button{flex:1;margin:0!important;border-radius:0;background:#fff!important;color:var(--k)!important;font-weight:600;padding:9px}
+.seg button.on{background:var(--k)!important;color:var(--y)!important}
