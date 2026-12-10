@@ -251,12 +251,20 @@ async function rulesPage() {
 async function usersPage() {
   S.cur = null; drawJobs();
   const r = await must(sb.from('profiles').select('id,email,full_name,role').order('email'));
-  $('view').innerHTML = `<div class="card"><h3>Users</h3><table><tr><th>Email</th><th>Name</th><th>Role</th></tr>${r.map(u => `<tr><td>${esc(u.email)}</td>
+  $('view').innerHTML = `<div class="card"><h3>Users</h3><table><tr><th>User name / email</th><th>Name</th><th>Role</th><th>Password</th></tr>${r.map(u => `<tr><td>${esc(HE.userName(u.email))}</td>
     <td><input value="${esc(u.full_name || '')}" onchange="sb.from('profiles').update({full_name:this.value}).eq('id','${u.id}').then(()=>{})"></td>
     <td><select ${u.id === HE.me.id ? 'disabled' : ''} onchange="sb.from('profiles').update({role:this.value}).eq('id','${u.id}').then(r=>r.error&&alert(r.error.message))">
-    ${['engineer', 'shop', 'disabled'].map(x => `<option ${x === u.role ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('')}</table>
-    <p class="muted">New people: Supabase dashboard → Authentication → Users → Add user → Send invitation. They start as <b>shop</b>; change the role here.</p></div>`;
+    ${['engineer', 'shop', 'disabled'].map(x => `<option ${x === u.role ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+    <td><input type="password" placeholder="new password" autocomplete="new-password" id="pw_${u.id}" style="width:150px"> <button class="g" onclick="resetPw('${u.id}')">Set</button></td></tr>`).join('')}</table>
+    <p class="muted"><b>shop</b> = workshop page only · <b>engineer</b> = everything · <b>disabled</b> = no access.<br>
+    New user: Supabase dashboard → Authentication → Users → Add user → <i>Create new user</i>, email <code>username@${HE.DOMAIN}</code>, a password, tick <i>Auto Confirm User</i>. They log in with just the user name. New users start as <b>shop</b>.</p></div>`;
 }
+window.resetPw = async uid => {
+  const el = $('pw_' + uid), pw = el.value;
+  if (pw.length < 8) return alert('At least 8 characters.');
+  const { error } = await sb.rpc('set_user_password', { uid, new_password: pw });
+  el.value = ''; alert(error ? error.message : 'Password changed.');
+};
 
 // ------------------------------------------------------------------ routing
 async function route() {
