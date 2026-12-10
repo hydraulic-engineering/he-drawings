@@ -128,10 +128,10 @@ function render() {
      <div class="muted">WPS values are provisional until HE confirms them.</div></div>`;
   }
   const att = j.attachments || [];
-  h += `<div class="card"><h3>Extra files for the workshop (PDF / DXF)</h3>
-   ${att.map((a, i) => `<div class="row" style="margin:2px 0"><a href="#" onclick="openAttach(${i});return false">${/\.dxf$/i.test(a.name) ? '📐' : '📄'} ${esc(a.name)}</a><span class="muted">${esc((a.added || '').slice(0, 10))}</span><button class="x" onclick="delAttach(${i})" title="remove">✖</button></div>`).join('') || '<div class="muted">None yet.</div>'}
-   <div class="row"><input type="file" id="att" accept=".pdf,.dxf,application/pdf" multiple style="width:auto;flex:1"><button class="g" id="attb" onclick="addAttach()">Upload</button></div>
-   <div class="muted">Customer drawings, cut lists, DXFs for the plasma… The workshop sees them on the job once it is published.</div></div>`;
+  h += `<div class="card"><h3>Extra PDFs for the workshop</h3>
+   ${att.map((a, i) => `<div class="row" style="margin:2px 0"><a href="#" onclick="openAttach(${i});return false">📄 ${esc(a.name)}</a><span class="muted">${esc((a.added || '').slice(0, 10))}</span><button class="x" onclick="delAttach(${i})" title="remove">✖</button></div>`).join('') || '<div class="muted">None yet.</div>'}
+   <div class="row"><input type="file" id="att" accept=".pdf,application/pdf" multiple style="width:auto;flex:1"><button class="g" id="attb" onclick="addAttach()">Upload</button></div>
+   <div class="muted">Customer drawings, cut lists, inspection sheets… The workshop sees them. To add another DXF to this job, use <b>New job</b> with the same job number. on the job once it is published.</div></div>`;
   h += `<div class="card"><h3>Correction → lasting rule</h3><textarea id="cor" rows="2" placeholder="e.g. Liner bars are always named LINER BAR TOP / MIDDLE / BOTTOM"></textarea>
    <div class="row"><button class="g" onclick="saveRule()">Save as rule</button><span class="muted">Stored for every future job.</span></div></div>`;
   $('view').innerHTML = h;
@@ -203,14 +203,14 @@ window.publish = async on => {
 // ------------------------------------------------------------------ extra PDFs (bucket shop, folder <job>/extra/)
 const attPath = name => `${safe(S.cur.job_no)}/extra/${name}`;
 window.addAttach = async () => {
-  const fs = [...$('att').files]; if (!fs.length) return alert('Choose one or more PDF or DXF files.');
+  const fs = [...$('att').files]; if (!fs.length) return alert('Choose one or more PDF files.');
   const b = $('attb'); busy(b, true, 'uploading…');
   try {
     const att = [...(S.cur.attachments || [])];
     for (const f of fs) {
-      if (!/\.(pdf|dxf)$/i.test(f.name)) { alert(f.name + ' is not a PDF or DXF, skipped.'); continue; }
-      const name = f.name.replace(/[^A-Za-z0-9 ._-]/g, '_'), pdf = /\.pdf$/i.test(name);
-      await must(sb.storage.from('shop').upload(attPath(name), f, { upsert: true, contentType: pdf ? 'application/pdf' : 'application/dxf' }));
+      if (!/\.pdf$/i.test(f.name)) { alert(f.name + ' is not a PDF, skipped. A DXF goes through New job with the same job number.'); continue; }
+      const name = f.name.replace(/[^A-Za-z0-9 ._-]/g, '_');
+      await must(sb.storage.from('shop').upload(attPath(name), f, { upsert: true, contentType: 'application/pdf' }));
       const k = att.findIndex(a => a.name === name), item = { name, path: attPath(name), added: new Date().toISOString() };
       k >= 0 ? att[k] = item : att.push(item);
     }
@@ -231,8 +231,7 @@ window.delAttach = async i => {
 function confirmRemove(n) { const el = event && event.target; if (el && el.dataset.sure) return true; if (el) { el.dataset.sure = 1; el.textContent = 'remove?'; setTimeout(() => { el.textContent = '✖'; delete el.dataset.sure; }, 3000); } return false; }
 window.openAttach = async i => {
   const { data, error } = await sb.storage.from('shop').createSignedUrl(S.cur.attachments[i].path, 3600);
-  if (error) return fail(error);
-  const a = S.cur.attachments[i]; /\.dxf$/i.test(a.name) ? location.href = data.signedUrl + '&download=' + encodeURIComponent(a.name) : window.open(data.signedUrl, '_blank');
+  error ? fail(error) : window.open(data.signedUrl, '_blank');
 };
 
 window.saveRule = async () => {
