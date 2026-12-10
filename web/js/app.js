@@ -18,13 +18,13 @@ Engine.ready.then(() => { $('eng').textContent = 'engine ready'; $('go').disable
 
 // ------------------------------------------------------------------ jobs list
 async function loadJobs() {
-  S.jobs = await must(sb.from('jobs').select('id,job_no,status,published,created').order('created', { ascending: false }));
+  S.jobs = await must(sb.from('jobs').select('id,job_no,status,published,created,spec->>assembly').order('created', { ascending: false }));
   drawJobs();
 }
 function drawJobs() {
   const t = $('q').value.toLowerCase();
   $('jobs').innerHTML = S.jobs.filter(j => j.job_no.toLowerCase().includes(t)).map(j =>
-    `<div class="job ${S.cur && j.id == S.cur.id ? 'sel' : ''}" onclick="location.hash='job/${j.id}'"><span>${esc(j.job_no)}</span>
+    `<div class="job ${S.cur && j.id == S.cur.id ? 'sel' : ''}" onclick="location.hash='job/${j.id}'"><span>${esc(j.job_no)} <span class="muted">${esc(j.assembly || '')}</span></span>
      <span class="tag ${j.published ? 'pub' : j.status}">${j.published ? 'published' : j.status}</span></div>`).join('') || '<i class="muted">none yet</i>';
 }
 $('q').oninput = drawJobs;
@@ -39,6 +39,13 @@ $('go').onclick = async () => {
     const job_no = $('jn').value.trim() || an.job_numbers[0] || f.name.replace(/\.dxf$/i, '');
     const material = $('mat').value, thk = +$('thk').value || 25, notes = $('nt').value;
     const spec = await Engine.draft(an, job_no, material, thk, notes);
+    const prev = await must(sb.from('jobs').select('id,spec,summary').eq('job_no', job_no));
+    if (prev.length) {                                // same job number: this DXF becomes the next assembly of that job
+      const asms = prev.map(r => +(String(r.spec?.assembly || 'A001').replace(/\D/g, '')) || 1);
+      spec.assembly = 'A' + String(Math.max(...asms) + 1).padStart(3, '0');
+      spec.pn_start = lastPn(prev);
+      spec.title = spec.title || 'LINERS ASSEMBLY';
+    }
     let id = safe(job_no), n = 1;
     while ((await must(sb.from('jobs').select('id').eq('id', id))).length) id = `${safe(job_no)}_v${++n}`;
     await must(sb.storage.from('jobs').upload(`${id}/input.dxf`, new Blob([dxf]), { upsert: true, contentType: 'application/dxf' }));
@@ -49,6 +56,13 @@ $('go').onclick = async () => {
     await loadJobs(); location.hash = 'job/' + id;
   } catch (e) { fail(e); } finally { busy(b, false); }
 };
+
+function lastPn(rows) {                            // highest part number already used in the job (P005 -> 5)
+  let m = 0;
+  for (const r of rows) for (const p of (r.summary?.parts || [])) { const k = /-P(\d+)-/.exec(p.pn); if (k) m = Math.max(m, +k[1]); }
+  for (const r of rows) if (!r.summary) m = Math.max(m, (r.spec?.pn_start || 0) + (r.spec?.parts?.length || 0));
+  return m;
+}
 
 // ------------------------------------------------------------------ open a job
 async function openJob(id) {
@@ -83,7 +97,9 @@ function render() {
   h += `<div class="card"><h3>1 · Confirm the job</h3>
    <div class="grid4"><div><label>Job number</label><input id="s_job" value="${esc(sp.job)}"></div><div><label>Assembly</label><input id="s_asm" value="${esc(sp.assembly)}"></div>
    <div><label>Material</label><input id="s_mat" value="${esc(sp.material)}"></div><div><label>Thickness (mm)</label><input id="s_thk" type="number" value="${sp.thk}"></div></div>
-   <div class="grid4"><div style="grid-column:span 2"><label>Drawing title</label><input id="s_title" value="${esc(sp.title)}"></div><div style="grid-column:span 2"><label>Product</label><input id="s_prod" value="${esc(sp.product || '')}"></div></div>
+   <div class="grid4"><div style="grid-column:span 2"><label>Drawing title</label><input id="s_title" value="${esc(sp.title)}"></div><div><label>Product</label><input id="s_prod" value="${esc(sp.product || '')}"></div>
+   <div><label>Part numbers start at</label><input id="s_pn" type="number" min="1" value="${(sp.pn_start || 0) + 1}" title="P001 for the first DXF of a job; later DXFs of the same job continue after the last number"></div></div>
+   ${sp.pn_start ? `<div class="chk info">This DXF is assembly ${esc(sp.assembly)} of job ${esc(sp.job)}: part numbers continue from P${String(sp.pn_start + 1).padStart(3, '0')}.</div>` : ''}
    <h3 style="margin-top:14px">Parts (item order = list order)</h3><table><tr><th>#</th><th>Size in DXF</th><th>Qty</th><th>Name on drawing</th><th>Thk (blank = job)</th></tr>
    ${sp.parts.map((p, i) => { const g = grp[p.key] || {}; return `<tr><td>${i + 1}</td><td>${esc(p.key)}</td><td>${g.count ?? '?'}</td>
      <td><input data-p="${i}" data-f="name" value="${esc(p.name)}"></td><td style="width:90px"><input data-p="${i}" data-f="thk" type="number" value="${p.thk ?? ''}"></td></tr>`; }).join('')}</table>
@@ -120,14 +136,14 @@ function render() {
    <div class="row"><button class="g" onclick="saveRule()">Save as rule</button><span class="muted">Stored for every future job.</span></div></div>`;
   $('view').innerHTML = h;
   sp.welds.forEach((w, i) => { const el = document.querySelector(`select[data-w="${i}"][data-f="leader_group"]`); if (el) el.value = w.leader_group ?? ''; });
-  document.querySelectorAll('#view [data-p],#view [data-w],#view #s_job,#view #s_thk,#view #s_mat').forEach(el => el.onchange = () => { readSpec(); check(); });
+  document.querySelectorAll('#view [data-p],#view [data-w],#view #s_job,#view #s_thk,#view #s_mat,#view #s_pn').forEach(el => el.onchange = () => { readSpec(); check(); });
   check();
 }
 
 function readSpec() {
   const sp = S.cur.spec;
   sp.job = $('s_job').value.trim(); sp.assembly = $('s_asm').value.trim() || 'A001'; sp.material = $('s_mat').value.trim().toUpperCase();
-  sp.thk = +$('s_thk').value; sp.title = $('s_title').value.trim(); sp.product = $('s_prod').value.trim();
+  sp.thk = +$('s_thk').value; sp.title = $('s_title').value.trim(); sp.product = $('s_prod').value.trim(); sp.pn_start = Math.max(0, (+$('s_pn').value || 1) - 1);
   document.querySelectorAll('[data-p]').forEach(el => { const p = sp.parts[+el.dataset.p]; if (el.dataset.f === 'thk') { if (el.value) p.thk = +el.value; else delete p.thk; } else p[el.dataset.f] = el.value.trim(); });
   document.querySelectorAll('[data-w]').forEach(el => {
     const w = sp.welds[+el.dataset.w], f = el.dataset.f;
@@ -167,13 +183,14 @@ window.build = async () => {
 };
 
 window.publish = async on => {
-  const j = S.cur, s = j.summary, path = `${safe(j.job_no)}/${s.files.pdf}`;
+  const j = S.cur, s = j.summary, pub = `${s.assembly || 'A001'}_${s.files.pdf}`, path = `${safe(j.job_no)}/${j.pdf || pub}`;
   if (on && s.checks.some(c => c.level === 'error')) return alert('Fix the errors in the checks before publishing.');
   try {
     if (on) {
       const pdf = await must(sb.storage.from('jobs').download(`${j.id}/out/${s.files.pdf}`));
-      await must(sb.storage.from('shop').upload(path, pdf, { upsert: true, contentType: 'application/pdf' }));
-      await must(sb.from('jobs').update({ published: true, published_at: new Date().toISOString(), parts: s.parts, pdf: s.files.pdf }).eq('id', j.id));
+      if (j.pdf && j.pdf !== pub) await sb.storage.from('shop').remove([path]);
+      await must(sb.storage.from('shop').upload(`${safe(j.job_no)}/${pub}`, pdf, { upsert: true, contentType: 'application/pdf' }));
+      await must(sb.from('jobs').update({ published: true, published_at: new Date().toISOString(), parts: s.parts, pdf: pub }).eq('id', j.id));
     } else {
       await sb.storage.from('shop').remove([path]);
       await must(sb.from('jobs').update({ published: false }).eq('id', j.id));

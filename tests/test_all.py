@@ -50,3 +50,10 @@ def test_browser_entry_points():
     assert not [i for i in json.loads(browser.validate(json.dumps(spec), an)) if i["level"] == "error"]
     r = json.loads(browser.build(str(GOLD / "E-00822-1.dxf"), json.dumps(spec), str(ROOT / "tests" / "_out3")))
     assert "E-00822-1_drawings.pdf" in r["files"] and "sheet1.png" in r["files"] and "labelled/E-00822-1_A001_labelled.dxf" in r["files"]
+
+
+def test_second_assembly_continues_part_numbers():
+    spec = json.loads((GOLD / "E-00822-1.spec.json").read_text()); spec["assembly"] = "A002"; spec["pn_start"] = 5
+    s = layout.build(GOLD / "E-00822-1.dxf", spec, ROOT / "tests" / "_out4")
+    assert [p["pn"] for p in s["parts"]] == [f"E-00822-1-P{i:03d}-A" for i in range(6, 11)]
+    assert s["files"]["sheet1"] == "E-00822-1-A002-A.dxf"

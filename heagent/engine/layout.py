@@ -60,6 +60,8 @@ def validate_spec(spec, an):
             out.append(("error", f"spec part key {k} is not in the DXF (DXF keys: {sorted(keys)})"))
     for k in sorted(keys - set(sk)):
         out.append(("warn", f"DXF piece type {k} has no entry in spec.parts: it will be added as a generic PART"))
+    if int(spec.get("pn_start") or 0) < 0:
+        out.append(("error", "first part number cannot be negative"))
     if not spec.get("welds"):
         out.append(("error", "no welds in the spec"))
     for w in spec.get("welds", []):
@@ -153,7 +155,7 @@ def build(dxf_path, spec, out_dir, log=print):
     thk_s = f"{fmt(float(thk))} mm"
     os.makedirs(out_dir, exist_ok=True)
     C.configure(job, mat, out_dir)
-    C.PART_COUNTER[0] = 0
+    C.PART_COUNTER[0] = int(spec.get("pn_start") or 0)          # continue numbering after earlier assemblies of the job
 
     # ---- parts, in the order of spec.parts (= item numbers)
     by_key = {}

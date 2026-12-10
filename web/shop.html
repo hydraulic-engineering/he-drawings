@@ -17,16 +17,20 @@ async function list() {
   q.oninput = draw; draw();
 }
 async function job(no) {
-  const { data, error } = await sb.from('jobs').select('job_no,parts,pdf,published_at,attachments').eq('published', true).eq('job_no', no).order('published_at', { ascending: false }).limit(1);
+  const { data, error } = await sb.from('jobs').select('job_no,parts,pdf,published_at,attachments,spec->>assembly,spec->>title').eq('published', true).eq('job_no', no);
   if (error) throw error; if (!data.length) { v.innerHTML = '<p>Not found. <a href="#">All jobs</a></p>'; return; }
-  const j = data[0];
-  const { data: s } = await sb.storage.from('shop').createSignedUrl(`${safe(j.job_no)}/${j.pdf}`, 3600);
-  const att = j.attachments || [];
-  const au = att.length ? (await sb.storage.from('shop').createSignedUrls(att.map(a => a.path), 3600)).data || [] : [];
-  v.innerHTML = `<p><a href="#">← All jobs</a></p><h2>Job ${esc(j.job_no)}</h2><a class=btn href="${esc(s?.signedUrl)}" target=_blank>Open / download drawings (PDF)</a>
-   ${att.map((a, i) => { const dxf = /\.dxf$/i.test(a.name), u = au[i]?.signedUrl || ''; return `<a class=btn style="background:#eee" href="${esc(dxf ? u + '&download=' + encodeURIComponent(a.name) : u)}" ${dxf ? '' : 'target=_blank'}>${dxf ? '📐' : '📄'} ${esc(a.name)}</a>`; }).join(' ')}
-   <table><tr><th>Item</th><th>Part no.</th><th>Description</th><th>Qty</th><th>Thk</th><th>Material</th></tr>${(j.parts || []).map(p => `<tr><td>${p.item}</td><td>${esc(p.pn)}</td><td>${esc(p.desc)}</td><td>${p.qty}</td><td>${p.thk}</td><td>${esc(p.mat)}</td></tr>`).join('')}</table>
-   <h3 style="margin-top:14px">Drawings</h3><iframe src="${esc(s?.signedUrl)}"></iframe>`;
+  data.sort((a, b) => String(a.assembly).localeCompare(String(b.assembly)));
+  let h = `<p><a href="#">← All jobs</a></p><h2>Job ${esc(no)}</h2>`;
+  for (const j of data) {
+    const att = j.attachments || [];
+    const paths = [`${safe(j.job_no)}/${j.pdf}`, ...att.map(a => a.path)];
+    const u = (await sb.storage.from('shop').createSignedUrls(paths, 3600)).data || [];
+    h += `<div style="border-top:3px solid var(--y);margin-top:14px;padding-top:8px"><h3>${esc(j.assembly || 'A001')} · ${esc(j.title || '')}</h3>
+     <a class=btn href="${esc(u[0]?.signedUrl)}" target=_blank>Open / download drawings (PDF)</a>
+     ${att.map((a, i) => `<a class=btn style="background:#eee" href="${esc(u[i + 1]?.signedUrl)}" target=_blank>📄 ${esc(a.name)}</a>`).join(' ')}
+     <table><tr><th>Item</th><th>Part no.</th><th>Description</th><th>Qty</th><th>Thk</th><th>Material</th></tr>${(j.parts || []).map(p => `<tr><td>${p.item}</td><td>${esc(p.pn)}</td><td>${esc(p.desc)}</td><td>${p.qty}</td><td>${p.thk}</td><td>${esc(p.mat)}</td></tr>`).join('')}</table></div>`;
+  }
+  v.innerHTML = h;
 }
 function route() { const h = decodeURIComponent(location.hash.slice(1)); (h ? job(h) : list()).catch(e => v.innerHTML = '<p style="color:#c22">' + esc(e.message) + '</p>'); }
 HE.init(['shop', 'engineer']).then(me => { who.textContent = me.email; window.onhashchange = route; route(); });
