@@ -14,8 +14,6 @@ window.HE = (function () {
       d.innerHTML = `<div class="ovl"><form class="box"><h3>Hydraulic Engineering</h3>${html}<div class="m"></div></form></div>`;
       document.body.appendChild(d);
       const f0 = d.querySelector('form');
-      f0.querySelectorAll('.seg button').forEach(b => b.onclick = () => { f0.dataset.k = b.dataset.k; f0.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); f0.e.focus(); });
-      const seg = f0.querySelector(`.seg button[data-k="${sessionStorage.getItem('he_side') || here()}"]`); if (seg) seg.click();
       const f = f0, msg = (t, ok) => { f.querySelector('.m').textContent = t; f.querySelector('.m').style.color = ok ? '#2a7' : '#c22'; };
       f.onsubmit = async ev => { ev.preventDefault(); if (await onSubmit(f, msg, d)) { d.remove(); done(); } };
       const fg = f.querySelector('.fg');
@@ -30,13 +28,11 @@ window.HE = (function () {
   }
   const PAGES = { shop: 'shop.html', engineer: 'index.html' };
   const here = () => /shop\.html$/.test(location.pathname) ? 'shop' : 'engineer';
-  const loginForm = () => modal(`<div class="seg"><button type=button data-k="shop">Workshop</button><button type=button data-k="engineer">Engineering</button></div>
-      <input name=e type=text placeholder="User name or email" required autocomplete=username autocapitalize=none>
+  const loginForm = () => modal(`<p>Log in</p><input name=e type=text placeholder="User name or email" required autocomplete=username autocapitalize=none>
       <input name=p type=password placeholder="Password" required autocomplete=current-password><button>Log in</button>
       <a href="#" class="fg">Forgot password?</a>`,
     async (f, msg) => { const { error } = await sb.auth.signInWithPassword({ email: toEmail(f.e.value), password: f.p.value }); if (error) { msg(/invalid/i.test(error.message) ? 'Wrong user name or password.' : error.message); return false; }
-      const want = f.dataset.k || here(); sessionStorage.setItem('he_side', want);
-      if (want !== here()) { location.href = PAGES[want]; return false; } return true; });
+      return true; });
   const passwordForm = () => modal(`<p>Choose your password</p><input name=p type=password minlength=8 placeholder="New password (min 8)" required autocomplete=new-password>
       <input name=q type=password minlength=8 placeholder="Repeat password" required autocomplete=new-password><button>Save password</button>`,
     async (f, msg) => { if (f.p.value !== f.q.value) { msg('The two passwords differ.'); return false; }

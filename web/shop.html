@@ -33,5 +33,5 @@ async function job(no) {
   v.innerHTML = h;
 }
 function route() { const h = decodeURIComponent(location.hash.slice(1)); (h ? job(h) : list()).catch(e => v.innerHTML = '<p style="color:#c22">' + esc(e.message) + '</p>'); }
-HE.init(['shop', 'engineer']).then(me => { who.textContent = me.email; window.onhashchange = route; route(); });
+HE.init(['shop', 'engineer']).then(me => { who.innerHTML = esc(me.email) + (me.role === 'engineer' ? ' · <a href="index.html">engineering</a>' : ''); window.onhashchange = route; route(); });
 </script>
