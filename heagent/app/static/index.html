@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HE Drawing Agent</title>
+<style>
+:root{--y:#f2c200;--k:#222;--g:#f4f4f2;--b:#cfcfca}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,Segoe UI,sans-serif;color:var(--k);background:var(--g)}
+header{background:var(--k);color:#fff;padding:10px 18px;display:flex;gap:16px;align-items:center}header b{color:var(--y);font-size:17px}header span{opacity:.7;font-size:13px}
+main{display:grid;grid-template-columns:270px 1fr;gap:14px;padding:14px}
+.card{background:#fff;border:1px solid var(--b);border-radius:6px;padding:12px;margin-bottom:12px}
+h3{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+button{background:var(--k);color:#fff;border:0;border-radius:4px;padding:7px 12px;cursor:pointer;font:inherit}button.y{background:var(--y);color:var(--k);font-weight:600}button.g{background:#fff;color:var(--k);border:1px solid var(--k)}
+input,select,textarea{font:inherit;padding:6px;border:1px solid var(--b);border-radius:4px;width:100%}label{display:block;font-size:12px;margin:6px 0 2px;color:#555}
+.job{padding:7px;border-radius:4px;cursor:pointer;display:flex;justify-content:space-between;gap:6px}.job:hover,.job.sel{background:#eee}
+.tag{font-size:11px;padding:1px 6px;border-radius:9px;background:#ddd}.tag.done{background:#cfe9cf}.tag.waiting{background:#ffe9a8}.tag.error{background:#f6c7c7}.tag.running{background:#cfe0f6}
+.ev{font:12px ui-monospace,Consolas,monospace;max-height:180px;overflow:auto;background:#fafafa;padding:6px;border:1px solid var(--b)}
+.chk{padding:3px 0;font-size:13px}.chk.ok:before{content:"✔ ";color:#2a7}.chk.warn:before{content:"▲ ";color:#c80}.chk.error:before{content:"✖ ";color:#c22}.chk.info:before{content:"ℹ ";color:#58a}
+img.sheet{width:100%;border:1px solid var(--b);margin:6px 0;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid var(--b);padding:4px 6px;text-align:left}
+textarea.spec{height:300px;font:12px ui-monospace,Consolas,monospace}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style>
+<header><b>HE Drawing Agent</b><span id="mode"></span><span style="margin-left:auto"><span id="who"></span> <a href="/shop" style="color:#fff" target="_blank">workshop page</a> · <a href="#" id="rl" style="color:#fff">rules</a> · <a href="#" id="lo" style="color:#fff">log out</a></span></header>
+<main><div>
+ <div class="card"><h3>New job</h3>
+  <label>Marked-up DXF</label><input type="file" id="f" accept=".dxf">
+  <label>Job number (blank = read from DXF)</label><input id="jn" placeholder="E-00822-1">
+  <label>Material</label><select id="mat"><option>HARDOX 450</option><option>HARDOX 500</option><option>STRENX 700</option><option>A514</option><option>CAST</option></select>
+  <label>Plate thickness (mm)</label><input id="thk" type="number" value="25">
+  <label>Notes for the agent</label><textarea id="nt" rows="2"></textarea>
+  <div class="row"><button class="y" id="go">Generate</button></div></div>
+ <div class="card"><h3>Jobs</h3><div id="jobs"></div></div></div>
+<div id="view"><div class="card">Upload a DXF to start, or pick a job.</div></div></main>
+<script src="/static/auth.js"></script>
+<script>
+let cur=null,timer=null;const api=(p,o)=>HE.api(p,o);
+const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function loadJobs(){let j=await api('/api/jobs');jobs.innerHTML=j.map(x=>`<div class="job ${x.id==cur?'sel':''}" onclick="openJob('${x.id}')"><span>${esc(x.job_no)}</span><span class="tag ${x.status}">${x.status}${x.published?' · shop':''}</span></div>`).join('')||'<i>none yet</i>'}
+async function openJob(id){cur=id;clearTimeout(timer);let j=await api('/api/jobs/'+id);render(j);loadJobs();if(['running','queued'].includes(j.status))timer=setTimeout(()=>openJob(id),1500)}
+function render(j){let h=`<div class="card"><h3>${esc(j.job_no)} <span class="tag ${j.status}">${j.status}</span> <small>${esc(j.material)} ${j.thk} mm · ${j.mode||''}</small></h3>`;
+ if(j.status=='waiting')h+=`<p><b>${esc(j.question)}</b></p><textarea id="ans" rows="3" placeholder="Your answer"></textarea><div class="row">${(j.options||[]).map(o=>`<button class="g" onclick="ans(${JSON.stringify(o).replace(/"/g,'&quot;')})">${esc(o)}</button>`).join('')}<button class="y" onclick="ans(document.getElementById('ans').value)">Send answer</button></div>`;
+ if(j.message&&j.status!='waiting')h+=`<p>${esc(j.message)}</p>`;
+ h+=`<details ${j.status=='running'?'open':''}><summary>Agent log</summary><div class="ev">${j.events.map(e=>`${e.ts.slice(11)} [${e.kind}] ${esc(e.text)}`).join('<br>')}</div></details></div>`;
+ let s=j.summary;if(s){h+=`<div class="card"><h3>Checks</h3>${s.checks.map(c=>`<div class="chk ${c.level}">${esc(c.text)}</div>`).join('')}</div>
+ <div class="card"><h3>Sheets</h3><img class="sheet" src="${j.urls['sheet1.png']}"><img class="sheet" src="${j.urls['sheet2.png']}">
+ <div class="row"><a href="${j.urls[s.files.pdf]}" target="_blank"><button class="g">PDF</button></a><a href="${j.urls[s.files.zip]}"><button class="g">DXF + labelled DXF (zip)</button></a>
+ <button class="y" onclick="pub('${j.id}',true)">${j.published?'Re-publish to workshop':'Publish to workshop'}</button>${j.published?`<button class="g" onclick="pub('${j.id}',false)">Unpublish</button>`:''}</div></div>
+ <div class="card"><h3>Parts</h3><table><tr><th>#</th><th>Part no.</th><th>Description</th><th>Size</th><th>Qty</th></tr>${s.parts.map(p=>`<tr><td>${p.item}</td><td>${p.pn}</td><td>${esc(p.desc)}</td><td>${p.size}</td><td>${p.qty}</td></tr>`).join('')}</table></div>
+ <div class="card"><h3>Welds</h3><table><tr><th>No.</th><th>Type</th><th>Size</th><th>WPS</th><th>Preheat</th><th>Interpass</th></tr>${s.welds.map(w=>`<tr><td>${w.id}</td><td>${w.type}</td><td>${w.size}</td><td>${w.wps}</td><td>${w.ph} C</td><td>${w.ip} C</td></tr>`).join('')}</table><small>WPS values are provisional until HE confirms them.</small></div>`}
+ if(j.spec)h+=`<div class="card"><h3>Job spec (edit, then rebuild)</h3><textarea class="spec" id="spec">${esc(JSON.stringify(j.spec,null,2))}</textarea><div class="row"><button class="y" onclick="rebuild('${j.id}')">Save + rebuild</button></div><div id="sm"></div>
+ <h3 style="margin-top:14px">Correction (becomes a lasting rule)</h3><textarea id="cor" rows="2" placeholder="e.g. Liner bars are always named LINER BAR TOP/MIDDLE/BOTTOM"></textarea><div class="row"><button class="g" onclick="cor_('${j.id}')">Save as rule</button></div></div>`;
+ view.innerHTML=h}
+async function ans(a){await api(`/api/jobs/${cur}/answer`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({answer:a})});openJob(cur)}
+async function rebuild(id){try{let sp=JSON.parse(document.getElementById('spec').value);let r=await api(`/api/jobs/${id}/spec`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(sp)});await api(`/api/jobs/${id}/build`,{method:'POST'});openJob(id)}catch(e){sm.innerHTML='<div class="chk error">'+esc(e.message)+'</div>'}}
+async function pub(id,p){try{await api(`/api/jobs/${id}/publish`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({publish:p})});openJob(id)}catch(e){alert(e.message)}}
+async function cor_(id){let t=document.getElementById('cor').value.trim();if(!t)return;await api(`/api/jobs/${id}/correction`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:t})});alert('Saved. The agent will apply it to every new job.')}
+go.onclick=async()=>{if(!f.files[0])return alert('Choose a DXF');let fd=new FormData();fd.append('file',f.files[0]);fd.append('job_no',jn.value);fd.append('material',mat.value);fd.append('thk',thk.value);fd.append('notes',nt.value);try{let r=await api('/api/jobs',{method:'POST',body:fd});openJob(r.id)}catch(e){alert(e.message)}};
+rl.onclick=async e=>{e.preventDefault();let r=await api('/api/rules');view.innerHTML='<div class="card"><h3>Learned rules</h3>'+(r.map(x=>`<div class="chk"><label style="display:inline"><input type="checkbox" style="width:auto" ${x.active?'checked':''} onchange="api('/api/rules/${x.id}/active',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({active:this.checked})})"> [${x.id}] ${esc(x.text)} <small>(${esc(x.source_job)})</small></label></div>`).join('')||'<i>none yet</i>')+'</div>'};
+lo.onclick=e=>{e.preventDefault();HE.logout()};
+HE.init().then(async()=>{try{let m=await api('/api/me');who.textContent=m.email&&m.email!='local'?m.email+' · ':''}catch(e){}
+ let c=await api('/api/config');mode.textContent=(c.mode=='claude'?'Claude '+c.model:'offline rules mode (no API key)')+' · data: '+c.store;loadJobs()}).catch(e=>view.innerHTML='<div class="card chk error">'+esc(e.message)+'</div>');
+</script>

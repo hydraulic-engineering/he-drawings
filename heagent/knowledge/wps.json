@@ -1,0 +1,13 @@
+{
+  "_note": "VR WPS sheets as read from the user's folder. Preheat = row chosen by single plate thickness band (over < t <= up_to); the thicker plate of the joint governs. VRWPS-057 and VRWPS-076 sheets were missing (values inferred from drawings only). All provisional until HE confirms its own WPS.",
+  "humidity_rule": "Add 25 C when highly humid or ambient below 5 C. Measure preheat 75 mm from the weld.",
+  "wps": {
+    "VRWPS-046": {"base": "WP450 (= Hardox 450)", "interpass_max": 225, "rows": [["a", 5, 20, 25], ["b", 20, 40, 125], ["c", 40, 80, 150]]},
+    "VRWPS-114": {"base": "WP450", "interpass_max": 225, "rows": [["a", 5, 20, 25], ["b", 20, 40, 125], ["c", 40, 80, 150]]},
+    "VRWPS-049": {"base": "WP500", "interpass_max": 225, "rows": [["a", 5, 10, 25], ["b", 10, 30, 175], ["c", 30, 400, 200]]},
+    "VRWPS-084": {"base": "Casting-01", "interpass_max": 300, "rows": [["", 25, 400, 225]]},
+    "VRWPS-107": {"base": "HX500 Tuf", "interpass_max": 225, "rows": [["a", 5, 15, 25], ["b", 15, 400, 75]]},
+    "VRWPS-111": {"base": "ASTM A514 (= Strenx 700, per user)", "interpass_max": 300, "rows": [["a", 5, 30, 25], ["b", 30, 45, 75], ["c", 45, 130, 100], ["d", 130, 200, 175]]},
+    "VRWPS-113": {"base": "WP500 High Impact", "interpass_max": 225, "rows": [["a", 5, 15, 25], ["b", 15, 400, 75]]}
+  }
+}

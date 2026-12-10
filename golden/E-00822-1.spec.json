@@ -1,0 +1,6 @@
+{"job":"E-00822-1","assembly":"A001","title":"LINERS ASSEMBLY","product":"BUCKET REPAIR","material":"HARDOX 450","thk":25,
+ "parts":[{"key":"816x90","name":"LINER STRIP 816x90"},{"key":"500x140R10","name":"LINER PLATE (R10 CORNERS) 500x140"},
+          {"key":"320x180","name":"LINER BAR TOP 180 x 320"},{"key":"660x180","name":"LINER BAR MIDDLE 180 x 660"},{"key":"680x180","name":"LINER BAR BOTTOM 180 x 680"}],
+ "welds":[{"id":1,"type":"fillet","size":16,"thk_a":25,"thk_b":25,"wps_families":["VRWPS-046"],"label":"FILLET ALL AROUND (TYP) - ALL LINERS"},
+          {"id":2,"type":"plug","size":20,"thk_a":25,"thk_b":25,"wps_families":["VRWPS-046"],"leader_group":0,"label":"FULL PLUG WELD THROUGH GAP"}],
+ "extra_dims":[],"mirror_dims":true,"overall_dims":false,"notes":[],"open_items":["Plug weld length/pattern not given (20 mm = gap width)","Host plate not in DXF"],"approved":true}
